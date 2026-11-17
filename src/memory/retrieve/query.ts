@@ -9,6 +9,7 @@
  *    words like NEAR are query syntax there, and a stray one throws. Each
  *    term is quoted individually (R15).
  */
+import { config } from "../../config";
 
 const STOPWORDS = new Set(
   (
@@ -32,7 +33,7 @@ export function contentTerms(text: string): string[] {
   const terms = (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.+#-]*/gu) ?? [])
     .map((t) => t.replace(/[.\-]+$/, ""))
     .filter((t) => t.length >= 2 && !STOPWORDS.has(t) && !/^\d+$/.test(t));
-  return [...new Set(terms)].slice(0, 24);
+  return [...new Set(terms)].slice(0, config.memory.maxQueryTerms);
 }
 
 /** A safe FTS5 query: every term quoted, OR-ed together. Null if nothing is left. */

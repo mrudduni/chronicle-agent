@@ -12,7 +12,7 @@ import { type ChatModel, NoLlmError, type WorkerLlm } from "./types";
 
 /** Also used by the fallback search backend, which runs on Claude whatever the chat provider is. */
 export const anthropic: Anthropic | null = config.anthropicKey
-  ? new Anthropic({ apiKey: config.anthropicKey, maxRetries: 2 })
+  ? new Anthropic({ apiKey: config.anthropicKey, maxRetries: config.models.anthropicMaxRetries })
   : null;
 
 const gemini = config.geminiKey ? geminiClient(config.geminiKey) : null;

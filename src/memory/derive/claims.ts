@@ -24,6 +24,7 @@ import type { WorkerLlm } from "../../llm/types";
 import type { SearchResult } from "../../search/types";
 import type { MemoryStore } from "../store";
 import { knownEntityNames, upsertEntity } from "./entities";
+import { config } from "../../config";
 
 export const CLAIMS_VERSION = 1;
 
@@ -74,10 +75,10 @@ export async function deriveClaims(db: Db, store: MemoryStore, worker: WorkerLlm
     .filter((r) => r && typeof r.id === "string");
   const sourceById = new Map(sources.map((s) => [s.id, s]));
 
-  const known = knownEntityNames(db, q.user_id, 80);
+  const known = knownEntityNames(db, q.user_id, config.workers.claims.knownEntities);
   const out = await worker.json(ClaimsOut, {
     system: SYSTEM,
-    maxTokens: 3000,
+    maxTokens: config.workers.claims.maxTokens,
     user: [
       `Known entities: ${known.length ? known.join(", ") : "(none yet)"}`,
       `Sources:\n${sources.map((s) => `[${s.id}] ${s.title} | ${s.url} | published ${s.publishedAt ?? "unknown"}`).join("\n") || "(none)"}`,
@@ -129,7 +130,8 @@ export async function deriveClaims(db: Db, store: MemoryStore, worker: WorkerLlm
 
 /** "thanks!", "ok", "lol" don't produce facts or topics (M18). */
 export function isTrivial(question: string, answer: string): boolean {
-  return question.trim().length < 16 && !question.includes("?") && answer.length < 400;
+  const { trivialQuestionChars, trivialAnswerChars } = config.workers.claims;
+  return question.trim().length < trivialQuestionChars && !question.includes("?") && answer.length < trivialAnswerChars;
 }
 
 function norm(s: string): string {

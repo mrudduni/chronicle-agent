@@ -6,6 +6,7 @@
 import { z } from "zod";
 import type { LlmTimeFallback, TimeContext } from "../time";
 import type { WorkerLlm } from "./types";
+import { config } from "../config";
 
 const Guesses = z.object({
   expressions: z.array(
@@ -23,7 +24,7 @@ export function llmTimeFallback(worker: WorkerLlm): LlmTimeFallback {
   return {
     async guess(message: string, ctx: TimeContext) {
       const out = await worker.json(Guesses, {
-        maxTokens: 800,
+        maxTokens: config.workers.timeFallback.maxTokens,
         system:
           "You convert time references in a chat message into calendar date ranges. " +
           "Only include expressions that refer to a time. Copy each one exactly as written. " +

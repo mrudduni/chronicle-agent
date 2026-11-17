@@ -11,6 +11,7 @@
 import { DateTime } from "luxon";
 import type { MemoryPack } from "../memory/retrieve/retriever";
 import type { SearchWindow, TimeContext } from "../time";
+import { config } from "../config";
 
 const CHANGE_RE =
   /\b(?:chang(?:e|ed|es)|still (?:correct|true|right|valid|accurate|the case)|any (?:updates?|news|changes)|shipped|launched|released|announced|since|up to date|outdated|anything new)\b/i;
@@ -22,7 +23,7 @@ export function isChangeQuestion(text: string): boolean {
 export function buildRecheckPlan(text: string, pack: MemoryPack, window: SearchWindow | null, ctx: TimeContext): string | null {
   if (!isChangeQuestion(text) || pack.turns.length === 0) return null;
 
-  const turns = pack.turns.filter((t) => t.reason !== "relevant" || pack.turns.length <= 2);
+  const turns = pack.turns.filter((t) => t.reason !== "relevant" || pack.turns.length <= config.memory.recheckRelevantMax);
   const byEntity = new Map<string, string[]>();
   for (const t of turns) {
     for (const c of t.claims) {

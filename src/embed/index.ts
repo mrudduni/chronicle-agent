@@ -13,6 +13,7 @@
  * If the model can't load (offline first run, disk issue), `ready()` stays
  * false and retrieval quietly falls back to keyword search alone.
  */
+import { config } from "../config";
 export interface Embedder {
   readonly model: string;
   ready(): boolean;
@@ -26,7 +27,7 @@ const BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passage
 type Extractor = (texts: string[], opts: { pooling: "cls"; normalize: boolean }) => Promise<{ tolist(): number[][] }>;
 
 export class LocalEmbedder implements Embedder {
-  readonly model = "Xenova/bge-small-en-v1.5";
+  readonly model = config.embeddings.model;
   private extractor: Extractor | null = null;
   private loading: Promise<void> | null = null;
   private failedAt = 0;
@@ -41,7 +42,7 @@ export class LocalEmbedder implements Embedder {
    * is retried at most once a minute instead of being given up on.
    */
   warm(): Promise<void> {
-    if (this.failedAt && Date.now() - this.failedAt > 60_000) {
+    if (this.failedAt && Date.now() - this.failedAt > config.embeddings.retryAfterMs) {
       this.failedAt = 0;
       this.loading = null;
     }
@@ -49,8 +50,8 @@ export class LocalEmbedder implements Embedder {
     this.loading = (async () => {
       try {
         const { pipeline, env } = await import("@huggingface/transformers");
-        env.cacheDir = ".cache/models";
-        const pipe = await pipeline("feature-extraction", this.model, { dtype: "q8" });
+        env.cacheDir = config.embeddings.cacheDir;
+        const pipe = await pipeline("feature-extraction", this.model, { dtype: config.embeddings.dtype as "q8" });
         this.extractor = pipe as unknown as Extractor;
         // One throwaway call compiles the graph, so the first real query is fast.
         await this.extractor(["warm up"], { pooling: "cls", normalize: true });

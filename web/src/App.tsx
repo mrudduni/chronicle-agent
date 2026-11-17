@@ -41,12 +41,6 @@ const ZONES: string[] = (() => {
   }
 })();
 
-const EXAMPLES = [
-  "Shortlist 5 CRM tools for a 20-person sales team, with current pricing.",
-  "Compare Postgres hosting for a small SaaS: Neon, Supabase, RDS.",
-  "What did I ask you yesterday? Is your answer still correct?",
-];
-
 // Small per-browser preferences. Storage can be unavailable (private windows,
 // blocked site data); the app then just uses the defaults.
 function load(key: string): string | null {
@@ -107,7 +101,18 @@ export function App() {
         .then((h) => {
           setHealth(h);
           void refreshThreads();
-          void api.demo().then(setDemo).catch(() => {});
+          void api
+            .demo()
+            .then(async (state) => {
+              // Reopened in demo mode on a later day: move the demo's dates to
+              // today, or "on Monday" in the suggestions points at the wrong Monday.
+              if (load("profile") === "demo" && state.seededFor !== today()) {
+                state = await api.loadDemo();
+                void refreshThreads();
+              }
+              setDemo(state);
+            })
+            .catch(() => {});
         })
         .catch(() => {
           timer = setTimeout(poll, 1500);
@@ -384,8 +389,8 @@ export function App() {
               <div className="empty">
                 <h1>You're looking at demo data</h1>
                 <p>
-                  A few past conversations are already in memory: email marketing tools a couple of weeks ago, Postgres hosting the Tuesday before
-                  last, and a CRM shortlist on Monday. Open them on the left, or ask about them. Prices in them are sample values, so re-checking
+                  A few past conversations are already in memory: email marketing tools a couple of weeks ago, Postgres hosting on a recent
+                  Tuesday, and a CRM shortlist on Monday. Open them on the left, or ask about them. Prices in them are sample values, so re-checking
                   should turn up changes.
                 </p>
                 <div className="examples">
@@ -401,7 +406,7 @@ export function App() {
                 <h1>What do you want to look into?</h1>
                 <p>I search the web for anything current, and I remember what we talk about, so you can come back and ask what's changed since.</p>
                 <div className="examples">
-                  {EXAMPLES.map((ex) => (
+                  {(health?.examples ?? []).map((ex) => (
                     <button key={ex} onClick={() => send(ex)}>
                       {ex}
                     </button>

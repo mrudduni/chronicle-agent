@@ -19,8 +19,10 @@ import { config } from "../src/config";
 import { chatModel, createWorker } from "../src/llm/client";
 import { FixedClock } from "../src/time";
 
-const TZ = "Asia/Kolkata";
-const USER = "local";
+// The scenarios are written for one timezone, so the weekday arithmetic in
+// them is predictable; the user is the app's normal local user.
+const TZ = process.env.EVAL_TZ ?? "Asia/Kolkata";
+const USER = config.defaultUserId;
 
 interface Scenario {
   id: string;

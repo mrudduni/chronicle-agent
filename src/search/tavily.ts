@@ -5,10 +5,11 @@
  * round trip), filters by publish date on the server (start_date/end_date),
  * and has a free tier with no card, so reviewers can run this themselves.
  *
- * API: POST https://api.tavily.com/search with a Bearer key.
+ * API: POST to config.search.tavilyEndpoint with a Bearer key.
  */
 import { DateTime } from "luxon";
 import type { SearchProvider, SearchRequest, SearchResult } from "./types";
+import { config } from "../config";
 
 interface TavilyResponse {
   results: Array<{ title: string; url: string; content: string; score?: number; published_date?: string | null }>;
@@ -25,9 +26,9 @@ export class TavilyProvider implements SearchProvider {
     const body: Record<string, unknown> = {
       query: req.query,
       topic: req.mode === "news" ? "news" : "general",
-      search_depth: "basic",
-      chunks_per_source: 3,
-      max_results: req.maxResults ?? 6,
+      search_depth: config.search.tavilyDepth,
+      chunks_per_source: config.search.chunksPerSource,
+      max_results: req.maxResults ?? config.search.resultsPerQuery,
       include_published_date: true,
     };
     if (dated) {
@@ -38,7 +39,7 @@ export class TavilyProvider implements SearchProvider {
     }
     if (req.domains?.length) body.include_domains = req.domains;
 
-    const res = await fetch("https://api.tavily.com/search", {
+    const res = await fetch(config.search.tavilyEndpoint, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify(body),

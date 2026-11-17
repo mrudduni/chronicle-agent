@@ -55,6 +55,8 @@ export interface Health {
   now: string;
   declaredTz: string | null;
   pendingJobs: number;
+  /** Starter questions for the empty screen (config ui.examples). */
+  examples: string[];
 }
 
 export interface DemoState {
@@ -91,7 +93,7 @@ export const api = {
   demo: () => fetch("/api/demo").then((r) => json<DemoState>(r)),
   memoryMap: () => fetch("/api/memory/map", { headers: headers() }).then((r) => json<MemoryMap>(r)),
   thing: (key: string) => fetch(`/api/memory/thing/${encodeURIComponent(key)}`, { headers: headers() }).then((r) => json<ThingDetail>(r)),
-  loadDemo: () => post("/api/demo", { tz: browserTz() }).then((r) => json<DemoState>(r)),
+  loadDemo: () => post("/api/demo", { tz: browserTz(), locale: navigator.language }).then((r) => json<DemoState>(r)),
 
   async chat(body: { threadId?: string; text: string }, onEvent: (e: AgentEvent) => void, signal: AbortSignal) {
     const res = await fetch("/api/chat", {

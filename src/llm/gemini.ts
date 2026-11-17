@@ -19,6 +19,7 @@
 import { ApiError, type Content, FunctionCallingConfigMode, GoogleGenAI, type Part, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import type { ChatMessage, ChatModel, Conversation, RoundResult, ToolSpec, Usage, WorkerLlm } from "./types";
+import { config } from "../config";
 
 type Effort = "low" | "medium" | "high";
 
@@ -40,7 +41,12 @@ export function geminiClient(apiKey: string) {
   // then let the user see the error.
   // v1beta, not the SDK's default v1: preview models (and some newer
   // features) are only served there, so AGENT_MODEL can name any of them.
-  return new GoogleGenAI({ apiKey, apiVersion: "v1beta", httpOptions: { retryOptions: { attempts: 4, initialDelay: 1, maxDelay: 4 } } });
+  const { attempts, initialDelaySec, maxDelaySec } = config.models.geminiRetry;
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: config.models.geminiApiVersion,
+    httpOptions: { retryOptions: { attempts, initialDelay: initialDelaySec, maxDelay: maxDelaySec } },
+  });
 }
 
 export class GeminiChat implements ChatModel {
@@ -67,7 +73,7 @@ export class GeminiChat implements ChatModel {
           contents,
           config: {
             systemInstruction: system,
-            maxOutputTokens: 16000,
+            maxOutputTokens: config.models.maxOutputTokens,
             tools: [{ functionDeclarations: [declaration] }],
             toolConfig: { functionCallingConfig: { mode: allowTools ? FunctionCallingConfigMode.AUTO : FunctionCallingConfigMode.NONE } },
             thinkingConfig: { thinkingLevel: THINKING[this.effort] },
@@ -156,7 +162,7 @@ export class GeminiWorker implements WorkerLlm {
       config: {
         systemInstruction: args.system,
         // Thinking tokens count against this limit on Gemini, so leave headroom.
-        maxOutputTokens: (args.maxTokens ?? 4000) * 2,
+        maxOutputTokens: (args.maxTokens ?? config.workers.defaultMaxTokens) * 2,
         responseMimeType: "application/json",
         responseJsonSchema: jsonSchema,
       },

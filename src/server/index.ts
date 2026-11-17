@@ -44,7 +44,7 @@ const api = new Hono().basePath("/api");
 
 const ChatBody = z.object({
   threadId: z.string().uuid().optional(),
-  text: z.string().trim().min(1).max(20_000),
+  text: z.string().trim().min(1).max(config.agent.maxMessageChars),
   tz: z.string().max(64).optional(),
   locale: z.string().max(35).optional(),
 });
@@ -92,7 +92,7 @@ api.get("/threads/:id", (c) => {
         query: s.query,
         mode: s.params.mode ?? "page",
         since: s.params.since,
-        items: toSearchItems(s.results as Parameters<typeof toSearchItems>[0]),
+        items: toSearchItems(s.results as Parameters<typeof toSearchItems>[0], config.search.snippetChars),
       }));
       sources = searches.flatMap((s) => s.items).filter((r) => cited.has(r.id));
     }
@@ -129,6 +129,7 @@ api.get("/health", (c) => {
     now: new Date(clock.now()).toISOString(),
     declaredTz: user.declaredTz,
     pendingJobs: derivation.queue.pendingCount(),
+    examples: config.ui.examples,
   });
 });
 
@@ -142,8 +143,8 @@ api.get("/memory/thing/:key", (c) => {
 api.get("/demo", (c) => c.json(demoState(app)));
 
 api.post("/demo", async (c) => {
-  const body = z.object({ tz: z.string().max(64).optional() }).safeParse(await c.req.json().catch(() => ({})));
-  return c.json(seedDemo(app, body.success ? body.data.tz : undefined));
+  const body = z.object({ tz: z.string().max(64).optional(), locale: z.string().max(35).optional() }).safeParse(await c.req.json().catch(() => ({})));
+  return c.json(await seedDemo(app, body.success ? body.data.tz : undefined, body.success ? body.data.locale : undefined));
 });
 
 api.get("/traces/latest", (c) => {
@@ -152,7 +153,7 @@ api.get("/traces/latest", (c) => {
 });
 
 serve({ fetch: api.fetch, port: config.port }, (info) => {
-  console.log(`API on http://localhost:${info.port}  (UI: http://localhost:5173)`);
+  console.log(`API on http://localhost:${info.port}  (UI: http://localhost:${config.server.uiPort})`);
   console.log(`Model: ${config.agentModel} (${config.provider}), worker: ${config.workerModel}`);
   if (!chatModel) console.warn(`${config.keyName} is not set: chat will not work until it is.`);
   if (!config.tavilyKey) {

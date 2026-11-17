@@ -16,6 +16,7 @@
 import type { Db } from "../db";
 import { parseJson } from "../db";
 import { normEntity } from "./derive/entities";
+import { config } from "../config";
 
 export interface MapConversation {
   turnId: number;
@@ -41,6 +42,7 @@ export interface MemoryMap {
 }
 
 export function memoryMap(db: Db, userId: string): MemoryMap {
+  const max = config.memory.previewChars;
   const conversations = (
     db
       .prepare(
@@ -51,7 +53,7 @@ export function memoryMap(db: Db, userId: string): MemoryMap {
           ORDER BY q.ts_utc`,
       )
       .all(userId) as unknown as MapConversation[]
-  ).map((c) => ({ ...c, question: c.question.length > 140 ? `${c.question.slice(0, 137)}...` : c.question }));
+  ).map((c) => ({ ...c, question: c.question.length > max ? `${c.question.slice(0, max - 3)}...` : c.question }));
 
   const links = db
     .prepare(

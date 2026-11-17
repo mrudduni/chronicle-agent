@@ -18,13 +18,16 @@ export interface SearchItem {
   snippet: string;
 }
 
-export function toSearchItems(results: Array<{ id: string; title: string; url: string; publishedAt: string | null; content?: string }>): SearchItem[] {
+export function toSearchItems(
+  results: Array<{ id: string; title: string; url: string; publishedAt: string | null; content?: string }>,
+  snippetChars: number,
+): SearchItem[] {
   return results.map((r) => ({
     id: r.id,
     title: r.title,
     url: r.url,
     publishedAt: r.publishedAt,
-    snippet: (r.content ?? "").replace(/\s+/g, " ").trim().slice(0, 280),
+    snippet: (r.content ?? "").replace(/\s+/g, " ").trim().slice(0, snippetChars),
   }));
 }
 

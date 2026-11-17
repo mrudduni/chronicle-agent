@@ -28,6 +28,7 @@ import { redact } from "../redact";
 import type { MemoryStore, MessageRow } from "../store";
 import { contentTerms, ftsQuery, stripRanges } from "./query";
 import { rrf, topByScore } from "./rank";
+import { config } from "../../config";
 
 export type RecallMode = "none" | "light" | "full" | "list" | "browse";
 
@@ -92,9 +93,8 @@ const LIST_RE =
 const BROWSE_RE =
   /\bwhat do you (?:remember|know) about me\b|\b(?:list|show)(?: me)? (?:our|my|all) (?:chats|conversations|threads|history)\b|\bwhat have we (?:talked|discussed|covered)\b/i;
 
-/** Cosine floors for bge-small. Below these, "similar" is usually noise (R7). */
-const VEC_RELEVANT = 0.62;
-const VEC_STRONG = 0.72;
+// Cosine floors (config.memory.vectorRelevant / vectorStrong) are tuned for
+// bge-small: below them, "similar" is usually noise (R7).
 
 export class Retriever {
   constructor(
@@ -141,7 +141,7 @@ export class Retriever {
       if (inSpan.length === 0) {
         pack.notFound.push(`No conversation found on ${labels}.`);
         picked = this.nearby(req, signals).map((id) => ({ id, reason: "nearby" as const }));
-        if (picked.length === 0) picked = this.relevantAnywhere(req, signals, 3).map((id) => ({ id, reason: "relevant" as const }));
+        if (picked.length === 0) picked = this.relevantAnywhere(req, signals, config.memory.turns.nearby).map((id) => ({ id, reason: "relevant" as const }));
       } else if (mode === "list") {
         picked = inSpan.map((id) => ({ id, reason: "in-span" as const }));
       } else {
@@ -149,18 +149,18 @@ export class Retriever {
         const topical = ranked.filter((id) => signals.isRelevant(id));
         if (signals.terms.length > 0 && topical.length === 0) {
           // The day exists but the topic isn't on it: the user may have the day wrong (R3).
-          pack.notFound.push(`Nothing about "${signals.terms.slice(0, 6).join(" ")}" on ${labels}; showing what was discussed then, plus close matches on nearby days.`);
+          pack.notFound.push(`Nothing about "${signals.terms.slice(0, config.memory.notFoundTerms).join(" ")}" on ${labels}; showing what was discussed then, plus close matches on nearby days.`);
           picked = [
-            ...ranked.slice(0, 4).map((id) => ({ id, reason: "in-span" as const })),
+            ...ranked.slice(0, config.memory.turns.inSpanTopical).map((id) => ({ id, reason: "in-span" as const })),
             ...this.nearby(req, signals).map((id) => ({ id, reason: "nearby" as const })),
           ];
         } else {
-          picked = [...topical, ...ranked.filter((id) => !topical.includes(id))].slice(0, 8).map((id) => ({ id, reason: "in-span" as const }));
+          picked = [...topical, ...ranked.filter((id) => !topical.includes(id))].slice(0, config.memory.turns.list).map((id) => ({ id, reason: "in-span" as const }));
         }
       }
       pack.digests = this.digestsFor(req.userId, req.filter!);
     } else {
-      const limit = mode === "light" ? 3 : 6;
+      const limit = mode === "light" ? config.memory.turns.light : config.memory.turns.full;
       const strongOnly = mode === "light";
       picked = this.relevantAnywhere(req, signals, limit, strongOnly).map((id) => ({ id, reason: "relevant" as const }));
       if (mode === "full" && picked.length === 0 && refersToPast(req.text)) {
@@ -206,7 +206,7 @@ export class Retriever {
         for (const id of this.ftsRank(userId, q, "turn")) {
           if (id === currentTurnId) continue;
           const m = this.store.message(id);
-          if (m && m.ts_utc < beforeMs && m.status === "complete") return { ts: m.ts_utc, localDay: m.local_day, preview: m.content.slice(0, 120) };
+          if (m && m.ts_utc < beforeMs && m.status === "complete") return { ts: m.ts_utc, localDay: m.local_day, preview: m.content.slice(0, config.memory.previewChars) };
         }
         return null;
       },
@@ -242,7 +242,7 @@ export class Retriever {
         .all(userId, this.embedder.model) as Array<{ owner_id: string; vector: Uint8Array }>;
       for (const r of rows) vec.set(Number(r.owner_id), dot(queryVector, fromBlob(r.vector)));
     }
-    const vecRanked = [...vec.entries()].filter(([, s]) => s >= VEC_RELEVANT).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+    const vecRanked = [...vec.entries()].filter(([, s]) => s >= config.memory.vectorRelevant).sort((a, b) => b[1] - a[1]).map(([id]) => id);
 
     const entityIds = entitiesMentioned(this.db, userId, queryText);
     const entityTurns = entityIds.length
@@ -260,15 +260,15 @@ export class Retriever {
       vecRanked,
       entityTurns,
       vecScore: (id: number) => vec.get(id) ?? 0,
-      isRelevant: (id: number) => ftsSet.has(id) || (vec.get(id) ?? 0) >= VEC_RELEVANT || entitySet.has(id),
-      isStrong: (id: number) => (vec.get(id) ?? 0) >= VEC_STRONG || entitySet.has(id) || (vec.size === 0 && fts.indexOf(id) === 0),
+      isRelevant: (id: number) => ftsSet.has(id) || (vec.get(id) ?? 0) >= config.memory.vectorRelevant || entitySet.has(id),
+      isStrong: (id: number) => (vec.get(id) ?? 0) >= config.memory.vectorStrong || entitySet.has(id) || (vec.size === 0 && fts.indexOf(id) === 0),
     };
   }
 
   /** Order candidate turns by fused relevance; anything unmatched keeps recency order at the end. */
   private rank(candidates: number[], s: ReturnType<Retriever["signals"]>): number[] {
     const set = new Set(candidates);
-    const fused = rrf([s.fts.filter((id) => set.has(id)), s.vecRanked.filter((id) => set.has(id)), s.entityTurns.filter((id) => set.has(id))]);
+    const fused = rrf([s.fts.filter((id) => set.has(id)), s.vecRanked.filter((id) => set.has(id)), s.entityTurns.filter((id) => set.has(id))], config.memory.rrfK);
     const ranked = topByScore(fused, candidates.length);
     const rest = candidates.filter((id) => !fused.has(id)).sort((a, b) => b - a);
     return [...ranked, ...rest];
@@ -281,25 +281,26 @@ export class Retriever {
     if (req.filter?.softDayRanges.length) {
       const softIds = this.turnsInFilter(req.userId, { dayRanges: req.filter.softDayRanges, instantRanges: [], softDayRanges: [], expressions: [] });
       lists.push(softIds);
-      weights.push(0.5);
+      weights.push(config.memory.digestRankWeight);
     }
-    const fused = rrf(lists, 60, weights);
-    return topByScore(fused, limit * 3)
+    const fused = rrf(lists, config.memory.rrfK, weights);
+    return topByScore(fused, limit * config.memory.rankOverfetch)
       .filter((id) => id !== req.currentTurnId && (strongOnly ? s.isStrong(id) : s.isRelevant(id)))
       .slice(0, limit);
   }
 
-  /** Same topic within a week either side of the requested dates (R3). */
+  /** Same topic within config.memory.nearbyDays either side of the requested dates (R3). */
   private nearby(req: RetrieveRequest, s: ReturnType<Retriever["signals"]>): number[] {
     if (s.terms.length === 0 && s.entityTurns.length === 0) return [];
+    const days = config.memory.nearbyDays;
     const widened: MemoryTimeFilter = {
-      dayRanges: req.filter!.dayRanges.map((r) => ({ from: shiftDay(r.from, -7), to: shiftDay(r.to, 7) })),
-      instantRanges: req.filter!.instantRanges.map((r) => ({ start: r.start - 7 * 864e5, end: r.end + 7 * 864e5 })),
+      dayRanges: req.filter!.dayRanges.map((r) => ({ from: shiftDay(r.from, -days), to: shiftDay(r.to, days) })),
+      instantRanges: req.filter!.instantRanges.map((r) => ({ start: r.start - days * 864e5, end: r.end + days * 864e5 })),
       softDayRanges: [],
       expressions: [],
     };
     const ids = this.turnsInFilter(req.userId, widened).filter((id) => id !== req.currentTurnId);
-    return this.rank(ids, s).filter((id) => s.isRelevant(id)).slice(0, 3);
+    return this.rank(ids, s).filter((id) => s.isRelevant(id)).slice(0, config.memory.turns.nearby);
   }
 
   private turnsInFilter(userId: string, f: MemoryTimeFilter): number[] {
@@ -318,17 +319,17 @@ export class Retriever {
       .prepare(
         `SELECT id FROM messages
           WHERE user_id = ? AND role = 'user' AND status = 'complete' AND (${clauses.join(" OR ")})
-          ORDER BY id DESC LIMIT 300`,
+          ORDER BY id DESC LIMIT ?`,
       )
-      .all(...params) as Array<{ id: number }>;
+      .all(...params, config.memory.recentScanLimit) as Array<{ id: number }>;
     return rows.map((r) => r.id);
   }
 
   private ftsRank(userId: string, query: string, ownerType: string): number[] {
     try {
       const rows = this.db
-        .prepare("SELECT owner_id FROM fts WHERE fts MATCH ? AND owner_type = ? AND user_id = ? ORDER BY bm25(fts) LIMIT 60")
-        .all(query, ownerType, userId) as Array<{ owner_id: string }>;
+        .prepare("SELECT owner_id FROM fts WHERE fts MATCH ? AND owner_type = ? AND user_id = ? ORDER BY bm25(fts) LIMIT ?")
+        .all(query, ownerType, userId, config.memory.keywordCandidates) as Array<{ owner_id: string }>;
       return rows.map((r) => Number(r.owner_id));
     } catch {
       // ftsQuery() quotes every term, so this shouldn't happen; if it does, degrade to vectors only.
@@ -341,9 +342,9 @@ export class Retriever {
     if (ranges.length === 0) return [];
     const rows = this.db
       .prepare(
-        `SELECT local_day, summary FROM day_digests WHERE user_id = ? AND (${ranges.map(() => "(local_day BETWEEN ? AND ?)").join(" OR ")}) ORDER BY local_day LIMIT 14`,
+        `SELECT local_day, summary FROM day_digests WHERE user_id = ? AND (${ranges.map(() => "(local_day BETWEEN ? AND ?)").join(" OR ")}) ORDER BY local_day LIMIT ?`,
       )
-      .all(userId, ...ranges.flatMap((r) => [r.from, r.to])) as Array<{ local_day: string; summary: string }>;
+      .all(userId, ...ranges.flatMap((r) => [r.from, r.to]), config.memory.digestsMax) as Array<{ local_day: string; summary: string }>;
     // A stale digest is still a decent overview, but the raw turns below are what count.
     return rows.map((r) => ({ day: r.local_day, summary: digestIsStale(this.db, userId, r.local_day) ? `${r.summary} (may be missing the latest turns)` : r.summary }));
   }
@@ -354,21 +355,21 @@ export class Retriever {
       .prepare(
         `SELECT DISTINCT t.label, t.summary, t.open_items_json FROM topics t, json_each(t.turn_ids_json) j
           WHERE t.user_id = ? AND j.value IN (${turnIds.map(() => "?").join(",")})
-          ORDER BY t.updated_at DESC LIMIT 3`,
+          ORDER BY t.updated_at DESC LIMIT ?`,
       )
-      .all(userId, ...turnIds) as Array<{ label: string; summary: string; open_items_json: string }>;
+      .all(userId, ...turnIds, config.memory.topicsForTurn) as Array<{ label: string; summary: string; open_items_json: string }>;
     return rows.map((r) => ({ label: r.label, summary: r.summary, openItems: parseJson<string[]>(r.open_items_json, []) }));
   }
 
   private browse(req: RetrieveRequest): MemoryPack {
     const topics = this.db
-      .prepare("SELECT label, summary, open_items_json FROM topics WHERE user_id = ? ORDER BY updated_at DESC LIMIT 12")
-      .all(req.userId) as Array<{ label: string; summary: string; open_items_json: string }>;
+      .prepare("SELECT label, summary, open_items_json FROM topics WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?")
+      .all(req.userId, config.memory.topicsBrowse) as Array<{ label: string; summary: string; open_items_json: string }>;
     const digests = this.db
-      .prepare("SELECT local_day, summary FROM day_digests WHERE user_id = ? ORDER BY local_day DESC LIMIT 10")
-      .all(req.userId) as Array<{ local_day: string; summary: string }>;
+      .prepare("SELECT local_day, summary FROM day_digests WHERE user_id = ? ORDER BY local_day DESC LIMIT ?")
+      .all(req.userId, config.memory.digestsBrowse) as Array<{ local_day: string; summary: string }>;
     // If derivation hasn't run yet (no API key, or just started), fall back to recent questions.
-    const recent = topics.length || digests.length ? [] : this.recentTurnIds(req.userId, req.currentTurnId, 10);
+    const recent = topics.length || digests.length ? [] : this.recentTurnIds(req.userId, req.currentTurnId, config.memory.recentBrowse);
     const { turns, omitted } = this.expandAndPack(recent.map((id) => ({ id, reason: "relevant" as const })), "list", req.budgetChars);
     return {
       mode: "browse",
@@ -391,7 +392,7 @@ export class Retriever {
     const turns: RecalledTurn[] = [];
     let used = 0;
     let omitted = 0;
-    const answerCap = mode === "list" ? 600 : 1800;
+    const answerCap = mode === "list" ? config.memory.answerChars.list : config.memory.answerChars.default;
     for (const p of picked) {
       const q = this.store.message(p.id);
       if (!q) continue;
@@ -408,7 +409,7 @@ export class Retriever {
         claims: this.claimsFor(q),
         reason: p.reason,
       };
-      const size = turn.question.length + turn.answer.length + turn.claims.length * 160;
+      const size = turn.question.length + turn.answer.length + turn.claims.length * config.memory.claimCharsEstimate;
       if (used + size > budget && turns.length > 0) {
         omitted++;
         continue;
@@ -445,9 +446,9 @@ export class Retriever {
                 s.value AS later_value, s.observed_at AS later_at, s.status AS later_status
            FROM claims c JOIN entities e ON e.id = c.entity_id
            LEFT JOIN claims s ON s.id = c.superseded_by
-          WHERE c.turn_id = ? ORDER BY c.id LIMIT 30`,
+          WHERE c.turn_id = ? ORDER BY c.id LIMIT ?`,
       )
-      .all(q.id) as Array<{
+      .all(q.id, config.memory.claimsPerTurn) as Array<{
       canonical: string;
       attribute: string;
       value: string;

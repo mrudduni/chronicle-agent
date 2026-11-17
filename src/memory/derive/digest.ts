@@ -15,6 +15,7 @@ import type { WorkerLlm } from "../../llm/types";
 import { formatDay } from "../../time";
 import type { MessageRow, MemoryStore } from "../store";
 import type { Indexer } from "./indexer";
+import { config } from "../../config";
 
 export const DIGEST_VERSION = 1;
 
@@ -44,10 +45,10 @@ export async function deriveDigest(db: Db, store: MemoryStore, worker: WorkerLlm
     .all(userId, day, after) as unknown as MessageRow[];
   if (rows.length === 0) return;
 
-  const transcript = rows.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, 1500)}`).join("\n\n");
+  const transcript = rows.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.slice(0, config.workers.digest.messageChars)}`).join("\n\n");
   const out = await worker.json(DigestOut, {
     system: SYSTEM,
-    maxTokens: 600,
+    maxTokens: config.workers.digest.maxTokens,
     user: `${sameVersion && prev ? `Previous entry:\n${prev.summary}\n\n` : ""}Conversation on ${formatDay(day)}:\n${transcript}`,
   });
 

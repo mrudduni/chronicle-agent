@@ -9,6 +9,7 @@
 import { DateTime } from "luxon";
 import { ageOfDay, formatDay, formatInstant, type TimeContext } from "../../time";
 import type { MemoryPack, RecalledTurn } from "./retriever";
+import { config } from "../../config";
 
 export function renderMemoryForPrompt(pack: MemoryPack, ctx: TimeContext): string {
   if (pack.noHistory) {
@@ -72,7 +73,7 @@ export function memoryChip(pack: MemoryPack) {
     mode: pack.mode,
     noHistory: pack.noHistory,
     notFound: pack.notFound,
-    turns: pack.turns.map((t) => ({ turnId: t.turnId, threadId: t.threadId, day: t.localDay, question: t.question.slice(0, 140), reason: t.reason })),
+    turns: pack.turns.map((t) => ({ turnId: t.turnId, threadId: t.threadId, day: t.localDay, question: t.question.slice(0, config.memory.previewChars), reason: t.reason })),
     topics: pack.topics.map((t) => t.label),
     omitted: pack.omitted,
   };

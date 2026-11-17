@@ -27,7 +27,7 @@ export interface PipelineDeps {
   entityNames?: string[];
   llm?: LlmTimeFallback;
   resolvers?: TemporalResolver[];
-  /** Upper bound on the LLM fallback; past this we go without it. */
+  /** Upper bound on the LLM fallback; past this we go without it. Unset means wait for it. */
   llmTimeoutMs?: number;
 }
 
@@ -47,7 +47,7 @@ export async function readTime(text: string, ctx: TimeContext, deps: PipelineDep
   raw = composeRanges(raw, input, deps.anchors);
 
   if (raw.length === 0 && deps.llm && needsLlmFallback(text)) {
-    raw = await llmFallback(text, ctx, deps.llm, deps.llmTimeoutMs ?? 2500);
+    raw = await llmFallback(text, ctx, deps.llm, deps.llmTimeoutMs);
   }
 
   return raw
@@ -182,7 +182,7 @@ function extend(r: RawReading, prefix: RegExpExecArray, map: (c: TemporalSpan) =
   };
 }
 
-async function llmFallback(text: string, ctx: TimeContext, llm: LlmTimeFallback, timeoutMs: number): Promise<RawReading[]> {
+async function llmFallback(text: string, ctx: TimeContext, llm: LlmTimeFallback, timeoutMs: number | undefined): Promise<RawReading[]> {
   try {
     const guesses = await Promise.race([
       llm.guess(text, ctx),

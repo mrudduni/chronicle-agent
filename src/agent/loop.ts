@@ -28,7 +28,7 @@ const SearchInput = z.object({
   mode: z.enum(["page", "news"]).default("page"),
   since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  domains: z.array(z.string()).max(10).optional(),
+  domains: z.array(z.string()).max(config.search.maxDomains).optional(),
 });
 
 export interface LoopInput {
@@ -140,7 +140,7 @@ async function runSearch(
     const { results, fromCache, dateFilterApplied } = await input.search.search(effective, ids, input.signal);
     sources.push(...results);
     input.onSearch(req.query, effective, results);
-    input.emit({ type: "search", callId: call.id, query: req.query, mode: req.mode, since: effective.since, state: "done", results: results.length, items: toSearchItems(results), fromCache });
+    input.emit({ type: "search", callId: call.id, query: req.query, mode: req.mode, since: effective.since, state: "done", results: results.length, items: toSearchItems(results, config.search.snippetChars), fromCache });
     return { call, isError: false, content: formatResultsForModel(effective, results, input.today, { dateFilterApplied, fromCache }) };
   } catch (err) {
     const message = (err as Error).message;

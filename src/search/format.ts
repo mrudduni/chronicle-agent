@@ -12,8 +12,8 @@
  */
 import { ageOfDay } from "../time";
 import type { SearchRequest, SearchResult } from "./types";
+import { config } from "../config";
 
-const MAX_CHARS_PER_RESULT = 1400;
 
 /** Newest first; undated last; then by provider score. */
 export function orderResults(results: SearchResult[]): SearchResult[] {
@@ -42,7 +42,7 @@ export function formatResultsForModel(
 
   const body = orderResults(results).map((r) => {
     const date = r.publishedAt ? `published ${r.publishedAt} (${ageOfDay(r.publishedAt, today)})` : "no publish date (may be an evergreen page; check the text for dates)";
-    const text = r.content.replace(/\s+/g, " ").trim().slice(0, MAX_CHARS_PER_RESULT);
+    const text = r.content.replace(/\s+/g, " ").trim().slice(0, config.search.maxCharsPerResult);
     return `[${r.id}] ${r.title}\n${r.url}\n${date}\n<page>${text}</page>`;
   });
   return [...header, "", ...body].join("\n");

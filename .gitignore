@@ -5,3 +5,4 @@ data/
 *.log
 .cache/
 .claude/
+config/local.json

@@ -1,0 +1,107 @@
+{
+  "$comment": "Every tunable value in Chronicle. src/config.ts loads this, applies config/local.json (optional, gitignored) and then .env on top, and validates the result. Secrets never go here; they live in .env.",
+
+  "server": {
+    "apiPort": 8787,
+    "uiPort": 5173,
+    "dbPath": "data/chronicle.db",
+    "defaultUserId": "local",
+    "demoUserId": "demo",
+    "sqliteBusyTimeoutMs": 3000
+  },
+
+  "models": {
+    "anthropic": { "agent": "claude-opus-5-5", "worker": "claude-haiku-5-5", "searchFallback": "claude-sonnet-5-5", "keyName": "ANTHROPIC_API_KEY" },
+    "gemini": { "agent": "gemini-3.6-flash", "worker": "gemini-3.5-flash-lite", "keyName": "GEMINI_API_KEY" },
+    "agentEffort": "low",
+    "fastMode": false,
+    "maxOutputTokens": 16000,
+    "anthropicBetas": ["server-side-fallback-2026-07-01"],
+    "anthropicMaxRetries": 2,
+    "anthropicWebSearchTool": "web_search_20260209",
+    "geminiApiVersion": "v1beta",
+    "geminiRetry": { "attempts": 4, "initialDelaySec": 1, "maxDelaySec": 4 }
+  },
+
+  "agent": {
+    "historyMessages": 12,
+    "maxToolRounds": 4,
+    "threadTitleChars": 60,
+    "maxMessageChars": 20000,
+    "threadViewMessages": 200
+  },
+
+  "search": {
+    "tavilyEndpoint": "https://api.tavily.com/search",
+    "tavilyDepth": "basic",
+    "resultsPerQuery": 6,
+    "chunksPerSource": 3,
+    "maxDomains": 10,
+    "cacheTtlMinutes": 10,
+    "cacheMaxEntries": 300,
+    "maxCharsPerResult": 1400,
+    "snippetChars": 280,
+    "fallbackMaxUses": 2,
+    "fallbackMaxTokens": 2000
+  },
+
+  "embeddings": {
+    "enabled": true,
+    "model": "Xenova/bge-small-en-v1.5",
+    "dtype": "q8",
+    "cacheDir": ".cache/models",
+    "retryAfterMs": 60000
+  },
+
+  "memory": {
+    "budgetChars": 18000,
+    "answerChars": { "list": 600, "default": 1800 },
+    "nearbyDays": 7,
+    "visitGapMinutes": 30,
+    "vectorRelevant": 0.62,
+    "vectorStrong": 0.72,
+    "rrfK": 60,
+    "digestRankWeight": 0.5,
+    "keywordCandidates": 60,
+    "recentScanLimit": 300,
+    "maxQueryTerms": 24,
+    "turns": { "light": 3, "full": 6, "list": 8, "inSpanTopical": 4, "nearby": 3 },
+    "rankOverfetch": 3,
+    "claimCharsEstimate": 160,
+    "notFoundTerms": 6,
+    "recheckRelevantMax": 2,
+    "digestsMax": 14,
+    "digestsBrowse": 10,
+    "recentBrowse": 10,
+    "claimsPerTurn": 30,
+    "visitScanLimit": 400,
+    "topicsForTurn": 3,
+    "topicsBrowse": 12,
+    "indexTextChars": 6000,
+    "vectorTextChars": 800,
+    "previewChars": 140
+  },
+
+  "workers": {
+    "defaultMaxTokens": 4000,
+    "claims": { "maxTokens": 3000, "knownEntities": 80, "trivialQuestionChars": 16, "trivialAnswerChars": 400 },
+    "digest": { "maxTokens": 600, "messageChars": 1500 },
+    "topic": { "maxTokens": 800, "questionChars": 2000, "answerChars": 3000, "recentTopics": 15 },
+    "timeFallback": { "maxTokens": 800, "timeoutMs": 2500 },
+    "knownEntityNames": 200
+  },
+
+  "jobs": {
+    "maxAttempts": 3,
+    "retryBackoffMs": 500,
+    "errorChars": 500
+  },
+
+  "ui": {
+    "examples": [
+      "Shortlist 5 CRM tools for a 20-person sales team, with current pricing.",
+      "Compare Postgres hosting for a small SaaS: Neon, Supabase, RDS.",
+      "What did I ask you yesterday? Is your answer still correct?"
+    ]
+  }
+}

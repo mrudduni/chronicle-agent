@@ -15,6 +15,7 @@
  */
 import type { Db } from "../db";
 import { NoLlmError } from "../llm/types";
+import { config } from "../config";
 
 export interface JobKind {
   name: string;
@@ -24,7 +25,6 @@ export interface JobKind {
   run(ownerId: string): Promise<void>;
 }
 
-const MAX_ATTEMPTS = 3;
 
 export class JobQueue {
   private kinds = new Map<string, JobKind>();
@@ -97,10 +97,10 @@ export class JobQueue {
           return;
         }
         const attempts = job.attempts + 1;
-        const status = attempts >= MAX_ATTEMPTS ? "failed" : "pending";
-        this.db.prepare("UPDATE jobs SET status = ?, attempts = ?, last_error = ? WHERE id = ?").run(status, attempts, String((err as Error).message).slice(0, 500), job.id);
+        const status = attempts >= config.jobs.maxAttempts ? "failed" : "pending";
+        this.db.prepare("UPDATE jobs SET status = ?, attempts = ?, last_error = ? WHERE id = ?").run(status, attempts, String((err as Error).message).slice(0, config.jobs.errorChars), job.id);
         console.warn(`[jobs] ${job.kind}(${job.owner_id}) failed (attempt ${attempts}): ${(err as Error).message}`);
-        if (status === "pending") await new Promise((r) => setTimeout(r, 500 * attempts));
+        if (status === "pending") await new Promise((r) => setTimeout(r, config.jobs.retryBackoffMs * attempts));
       }
     }
   }

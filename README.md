@@ -28,7 +28,7 @@ On first start, a ~34 MB embedding model downloads into `.cache/`. Until it's re
 
 ## Try these
 
-**Fastest: demo data.** On the start screen, click **Try demo data**. It loads a few earlier conversations (a CRM shortlist on Monday, Postgres hosting the Tuesday before last, email tools about two weeks ago), dated relative to today and kept apart from your own memory. Then ask the suggested questions, such as *"Last Tuesday I asked you about Postgres hosting. Has any pricing changed since then?"* Prices in the demo are sample values, so the re-check finds real changes. **Reset** reloads it for today's dates; **Exit demo** goes back to your own data.
+**Fastest: demo data.** On the start screen, click **Try demo data**. It loads a few earlier conversations (a CRM shortlist on Monday, Postgres hosting on a Tuesday that "last Tuesday" could refer to, email tools about two weeks ago), dated relative to today and kept apart from your own memory. Then ask the suggested questions, such as *"Last Tuesday I asked you about Postgres hosting. Has any pricing changed since then?"* Prices in the demo are sample values, so the re-check finds real changes. **Reset** reloads it for today's dates; **Exit demo** goes back to your own data.
 
 While it answers, the **Research** panel on the right shows how dates were read, what was recalled, and every search and page as it arrives. Click any citation to jump to the page it came from.
 
@@ -41,6 +41,16 @@ Or build up your own history:
 3. Ask something about a day with no conversation: *"What did we discuss last Friday?"*
 
 To test answers about the past without waiting days, freeze the clock in `.env` (`NOW=2026-11-11T10:00:00+05:30`), have a conversation, move `NOW` forward, restart, and ask about it. The UI shows a badge while the clock is frozen.
+
+## Configuration
+
+Nothing tunable is written into the code. Every value (models, endpoints, ports, limits, thresholds, timeouts, the start-screen examples) lives in [`config/defaults.json`](config/defaults.json), loaded and validated by `src/config.ts`. Three layers, later wins:
+
+1. `config/defaults.json`: every setting with its default
+2. `config/local.json`: optional overrides for your machine, same shape, only the keys you change (gitignored)
+3. `.env`: secrets, plus shortcuts for the most-changed settings (see `.env.example`)
+
+The demo conversations are data too: [`src/demo/demo-data.json`](src/demo/demo-data.json), with dates written relative to today.
 
 ## Tests and evals
 

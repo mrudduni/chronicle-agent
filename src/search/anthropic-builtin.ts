@@ -12,27 +12,31 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SearchProvider, SearchRequest, SearchResult } from "./types";
+import { config } from "../config";
 
 export class AnthropicBuiltinProvider implements SearchProvider {
   readonly name = "anthropic-web-search";
   readonly supportsDateFilter = false;
 
-  // Sonnet 5.5 supports the current web_search tool version; it's quick and
-  // only has to search and quote, not reason.
-  constructor(private readonly client: Anthropic, private readonly model = "claude-sonnet-5-5") {}
+  // The model comes from config (Sonnet by default): it supports the current
+  // web_search tool version, is quick, and only has to search and quote.
+  constructor(
+    private readonly client: Anthropic,
+    private readonly model: string,
+  ) {}
 
   async search(req: SearchRequest, signal?: AbortSignal): Promise<Omit<SearchResult, "id">[]> {
     const window = [req.since && `published after ${req.since}`, req.until && `before ${req.until}`].filter(Boolean).join(" and ");
     const res = await this.client.messages.create(
       {
         model: this.model,
-        max_tokens: 2000,
+        max_tokens: config.search.fallbackMaxTokens,
         output_config: { effort: "low" },
         tools: [
           {
-            type: "web_search_20260209",
+            type: config.models.anthropicWebSearchTool as "web_search_20260209",
             name: "web_search",
-            max_uses: 2,
+            max_uses: config.search.fallbackMaxUses,
             ...(req.domains?.length ? { allowed_domains: req.domains } : {}),
           },
         ],

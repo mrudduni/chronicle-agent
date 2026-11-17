@@ -11,13 +11,13 @@
  * Reseeding wipes the demo user first, so the dates move to line up with
  * today ("On Monday..." keeps meaning the right Monday).
  */
-import { DateTime } from "luxon";
 import type { App } from "../app";
+import { config } from "../config";
 import { tx } from "../db";
-import { isValidZone } from "../time";
+import { type AnchorLookup, buildTimeContext, readTime } from "../time";
 import { buildDemoScript } from "./script";
 
-export const DEMO_USER = "demo";
+export const DEMO_USER = config.server.demoUserId;
 
 export interface DemoState {
   loaded: boolean;
@@ -35,10 +35,20 @@ export function demoState(app: App): DemoState {
   return { loaded: true, seededFor: p.day, suggestions: p.suggestions };
 }
 
-export function seedDemo(app: App, tzIn: string | undefined): DemoState {
-  const tz = tzIn && isValidZone(tzIn) ? tzIn : "UTC";
-  const now = DateTime.fromMillis(app.clock.now(), { zone: tz });
-  const script = buildDemoScript(now);
+const noAnchors: AnchorLookup = { lastVisit: () => null, findTurnAbout: () => null, previousAnswerTs: () => null };
+
+export async function seedDemo(app: App, browserTz: string | undefined, locale?: string): Promise<DemoState> {
+  // Same zone rules as a real request (an invalid or missing zone falls back the usual way).
+  const ctx = buildTimeContext(app.clock, { browserTz, locale });
+  const tz = ctx.tz;
+  const now = ctx.now;
+  // Dates written as phrases in the demo data ("Last Tuesday ...") are read
+  // by the real date resolver, so the demo lines up with how questions will be read.
+  const resolve = async (phrase: string) => {
+    const [reading] = await readTime(phrase, ctx, { anchors: noAnchors });
+    return (reading?.candidates ?? []).map((c) => c.days?.from).filter((d): d is string => !!d);
+  };
+  const script = await buildDemoScript(now, resolve);
 
   clearUser(app, DEMO_USER);
   const turnIds: number[] = [];
@@ -67,7 +77,7 @@ export function seedDemo(app: App, tzIn: string | undefined): DemoState {
             query: s.query,
             params: { query: s.query, mode: s.mode },
             results: s.results.map((r) => ({ ...r, id: `S${++n}` })),
-            tsUtc: turn.at.plus({ seconds: 5 }).toMillis(),
+            tsUtc: turn.at.plus({ seconds: script.timing.searchAfterSec }).toMillis(),
           });
         }
         app.store.appendMessage({
@@ -75,7 +85,7 @@ export function seedDemo(app: App, tzIn: string | undefined): DemoState {
           userId: DEMO_USER,
           role: "assistant",
           content: turn.answer,
-          tsUtc: turn.at.plus({ seconds: 40 }).toMillis(),
+          tsUtc: turn.at.plus({ seconds: script.timing.answerAfterSec }).toMillis(),
           tz,
           tzSource: "browser",
           replyTo: q.id,
@@ -115,5 +125,6 @@ export function clearUser(app: App, userId: string) {
 }
 
 function titleOf(text: string) {
-  return text.length > 60 ? `${text.slice(0, 57)}...` : text;
+  const max = config.agent.threadTitleChars;
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
 }

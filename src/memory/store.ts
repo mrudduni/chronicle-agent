@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { type Db, parseJson, tx } from "../db";
 import { dayOf, offsetMinutes } from "../time";
 import type { TzSource } from "../time";
+import { config } from "../config";
 
 export interface MessageRow {
   id: number;
@@ -128,7 +129,7 @@ export class MemoryStore {
     return this.db.prepare("SELECT * FROM messages WHERE reply_to = ? ORDER BY id DESC LIMIT 1").get(userMessageId) as MessageRow | undefined;
   }
 
-  threadMessages(threadId: string, limit = 200): MessageRow[] {
+  threadMessages(threadId: string, limit = config.agent.threadViewMessages): MessageRow[] {
     const rows = this.db
       .prepare("SELECT * FROM messages WHERE thread_id = ? AND status != 'forgotten' ORDER BY id DESC LIMIT ?")
       .all(threadId, limit) as unknown as MessageRow[];
@@ -137,13 +138,13 @@ export class MemoryStore {
 
   /**
    * When the previous visit ended: the latest message before a gap of more
-   * than 30 minutes, looking back from `beforeMs`. Used for "since we last talked".
+   * than config.memory.visitGapMinutes, looking back from `beforeMs`. Used for "since we last talked".
    */
   lastVisit(userId: string, beforeMs: number): number | null {
     const rows = this.db
-      .prepare("SELECT ts_utc FROM messages WHERE user_id = ? AND ts_utc < ? ORDER BY ts_utc DESC LIMIT 400")
-      .all(userId, beforeMs) as Array<{ ts_utc: number }>;
-    const GAP = 30 * 60 * 1000;
+      .prepare("SELECT ts_utc FROM messages WHERE user_id = ? AND ts_utc < ? ORDER BY ts_utc DESC LIMIT ?")
+      .all(userId, beforeMs, config.memory.visitScanLimit) as Array<{ ts_utc: number }>;
+    const GAP = config.memory.visitGapMinutes * 60_000;
     let prev = beforeMs;
     for (const r of rows) {
       if (prev - r.ts_utc > GAP) return r.ts_utc;

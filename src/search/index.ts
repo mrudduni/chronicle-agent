@@ -17,7 +17,7 @@ export { formatResultsForModel, orderResults } from "./format";
 
 export function createSearchProvider(): SearchProvider | null {
   if (config.tavilyKey) return new TavilyProvider(config.tavilyKey);
-  if (anthropic) return new AnthropicBuiltinProvider(anthropic);
+  if (anthropic) return new AnthropicBuiltinProvider(anthropic, config.models.anthropic.searchFallback);
   return null;
 }
 
@@ -59,7 +59,7 @@ export class SearchService {
   }
 
   private evict() {
-    if (this.cache.size < 300) return;
+    if (this.cache.size < config.search.cacheMaxEntries) return;
     const cutoff = this.now() - this.ttlMs;
     for (const [k, v] of this.cache) if (v.at < cutoff) this.cache.delete(k);
   }

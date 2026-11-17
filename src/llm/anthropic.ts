@@ -12,6 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import type { ChatMessage, ChatModel, Conversation, RoundResult, ToolSpec, WorkerLlm } from "./types";
+import { config } from "../config";
 
 type Effort = "low" | "medium" | "high";
 
@@ -42,7 +43,7 @@ export class AnthropicChat implements ChatModel {
         const stream = this.client.beta.messages.stream(
           {
             model: this.model,
-            max_tokens: 16000,
+            max_tokens: config.models.maxOutputTokens,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
             tools: [apiTool],
             tool_choice: allowTools ? { type: "auto" } : { type: "none" },
@@ -51,7 +52,7 @@ export class AnthropicChat implements ChatModel {
             // Cache the conversation prefix as well, so later rounds and later turns reuse it.
             cache_control: { type: "ephemeral" },
             // If the model declines a request, the API retries it on a fallback model in the same call.
-            betas: ["server-side-fallback-2026-07-01"],
+            betas: config.models.anthropicBetas,
             fallbacks: "default",
             ...(this.fast ? { speed: "fast" as const } : {}),
           },
@@ -112,7 +113,7 @@ export class AnthropicWorker implements WorkerLlm {
   async json<S extends z.ZodType>(schema: S, args: { system: string; user: string; maxTokens?: number }): Promise<z.infer<S>> {
     const res = await this.client.messages.parse({
       model: this.model,
-      max_tokens: args.maxTokens ?? 4000,
+      max_tokens: args.maxTokens ?? config.workers.defaultMaxTokens,
       system: args.system,
       messages: [{ role: "user", content: args.user }],
       output_config: { format: zodOutputFormat(schema), effort: this.effort },

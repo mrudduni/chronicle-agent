@@ -12,6 +12,7 @@ import type { WorkerLlm } from "../../llm/types";
 import type { MemoryStore } from "../store";
 import { isTrivial } from "./claims";
 import type { Indexer } from "./indexer";
+import { config } from "../../config";
 
 export const TOPIC_VERSION = 1;
 
@@ -35,16 +36,16 @@ export async function deriveTopic(db: Db, store: MemoryStore, worker: WorkerLlm,
   if (!q || !a || a.status !== "complete" || isTrivial(q.content, a.content)) return;
 
   const recent = db
-    .prepare("SELECT id, label, summary, open_items_json FROM topics WHERE user_id = ? ORDER BY updated_at DESC LIMIT 15")
-    .all(q.user_id) as Array<{ id: number; label: string; summary: string; open_items_json: string }>;
+    .prepare("SELECT id, label, summary, open_items_json FROM topics WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?")
+    .all(q.user_id, config.workers.topic.recentTopics) as Array<{ id: number; label: string; summary: string; open_items_json: string }>;
 
   const out = await worker.json(TopicOut, {
     system: SYSTEM,
-    maxTokens: 800,
+    maxTokens: config.workers.topic.maxTokens,
     user: [
       `Existing topics:\n${recent.map((t) => `#${t.id} ${t.label}: ${t.summary} | open: ${parseJson<string[]>(t.open_items_json, []).join("; ") || "none"}`).join("\n") || "(none)"}`,
-      `User: ${q.content.slice(0, 2000)}`,
-      `Assistant: ${a.content.slice(0, 3000)}`,
+      `User: ${q.content.slice(0, config.workers.topic.questionChars)}`,
+      `Assistant: ${a.content.slice(0, config.workers.topic.answerChars)}`,
     ].join("\n\n"),
   });
   if (out.skip) return;

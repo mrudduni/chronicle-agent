@@ -10,6 +10,7 @@ import type { Db } from "../../db";
 import { type Embedder, toBlob } from "../../embed";
 import { redact } from "../redact";
 import type { MemoryStore } from "../store";
+import { config } from "../../config";
 
 export class Indexer {
   constructor(
@@ -22,11 +23,11 @@ export class Indexer {
     const q = this.store.message(turnId);
     if (!q || q.role !== "user" || q.status === "forgotten") return;
     const a = this.store.replyTo(turnId);
-    const text = redact(`${q.content}\n\n${a && a.status !== "forgotten" ? a.content : ""}`).slice(0, 6000);
+    const text = redact(`${q.content}\n\n${a && a.status !== "forgotten" ? a.content : ""}`).slice(0, config.memory.indexTextChars);
     this.upsertText("turn", String(turnId), q.user_id, q.local_day, text);
     // Embed the question plus the start of the answer. The question carries
     // most of the intent; the answer adds the names that were discussed.
-    await this.upsertVector("turn", String(turnId), q.user_id, redact(`${q.content}\n${(a?.content ?? "").slice(0, 800)}`));
+    await this.upsertVector("turn", String(turnId), q.user_id, redact(`${q.content}\n${(a?.content ?? "").slice(0, config.memory.vectorTextChars)}`));
   }
 
   async indexDoc(type: "topic" | "digest", id: string, userId: string, localDay: string, text: string) {

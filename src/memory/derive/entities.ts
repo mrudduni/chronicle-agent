@@ -8,6 +8,7 @@
  * shown the existing canonical names and told to reuse them.
  */
 import { type Db, parseJson } from "../../db";
+import { config } from "../../config";
 
 export function normEntity(name: string): string {
   return name
@@ -38,7 +39,7 @@ export function upsertEntity(db: Db, userId: string, name: string, type: string)
 }
 
 /** Canonical names plus aliases, for masking ("Monday.com") and for the extractor prompt. */
-export function knownEntityNames(db: Db, userId: string, limit = 200): string[] {
+export function knownEntityNames(db: Db, userId: string, limit = config.workers.knownEntityNames): string[] {
   const rows = db
     .prepare("SELECT canonical, aliases_json FROM entities WHERE user_id = ? ORDER BY id DESC LIMIT ?")
     .all(userId, limit) as Array<{ canonical: string; aliases_json: string }>;

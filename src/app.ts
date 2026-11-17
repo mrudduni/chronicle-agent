@@ -28,7 +28,7 @@ export interface AppOptions {
 export function createApp(opts: AppOptions = {}) {
   const db = openDb(opts.dbPath ?? config.dbPath);
   const clock = opts.clock ?? (config.frozenNow ? new FixedClock(config.frozenNow) : systemClock);
-  const embedder = opts.embedder ?? (config.embeddings ? new LocalEmbedder() : noEmbedder);
+  const embedder = opts.embedder ?? (config.embeddings.enabled ? new LocalEmbedder() : noEmbedder);
   const worker = opts.worker ?? createWorker();
   const llmAvailable = !!chatModel || !!opts.worker;
 

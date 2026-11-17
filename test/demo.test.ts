@@ -27,7 +27,7 @@ let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   app = createApp({ dbPath: ":memory:", clock: new FixedClock("2026-11-12T10:00:00+05:30"), embedder: new HashEmbedder(), worker: idleWorker });
-  seedDemo(app, IST);
+  await seedDemo(app, IST, "en-IN");
   await app.derivation.queue.drain();
 });
 
@@ -65,10 +65,21 @@ describe("demo data", () => {
   });
 
   it("reloading replaces the demo instead of piling up copies", async () => {
-    seedDemo(app, IST);
+    await seedDemo(app, IST, "en-IN");
     await app.derivation.queue.drain();
     expect(app.store.listThreads(DEMO_USER)).toHaveLength(3);
     const indexed = app.db.prepare("SELECT COUNT(*) AS n FROM fts WHERE user_id = ? AND owner_type = 'turn'").get(DEMO_USER) as { n: number };
     expect(indexed.n).toBe(5);
+  });
+
+  it("on a Tuesday, where 'last Tuesday' has only one reading, the demo still lines up", async () => {
+    const tue = createApp({ dbPath: ":memory:", clock: new FixedClock("2026-11-17T10:00:00+05:30"), embedder: new HashEmbedder(), worker: idleWorker });
+    await seedDemo(tue, IST, "en-IN");
+    await tue.derivation.queue.drain();
+    const prep = await tue.agent.prepare({ userId: DEMO_USER, text: "Last Tuesday I asked you about Postgres hosting. Has any pricing changed since then?", browserTz: IST, locale: "en-IN" });
+    expect(prep.resolved[0]!.chosen.days!.from).toBe("2026-11-10");
+    expect(prep.pack.turns.some((t) => t.question.includes("Compare Postgres"))).toBe(true);
+    const monday = await tue.agent.prepare({ userId: DEMO_USER, text: "On Monday we shortlisted 5 CRM tools. Has any of them changed pricing since?", browserTz: IST, locale: "en-IN" });
+    expect(monday.pack.turns[0]!.question).toMatch(/CRM tools/);
   });
 });

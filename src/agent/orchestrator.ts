@@ -107,6 +107,7 @@ export class Agent {
       anchors: retriever.anchors(input.userId, thread.id, userMessage.id),
       entityNames: knownEntityNames(db, input.userId),
       llm: this.d.timeFallback,
+      llmTimeoutMs: config.workers.timeFallback.timeoutMs,
     });
     const offsets = readings.map((r) => ({ index: r.index, length: r.length }));
     // Ambiguous dates are settled by asking memory which reading has the conversation.
@@ -262,7 +263,8 @@ function historyToParams(history: MessageRow[]): ChatMessage[] {
 
 function titleFrom(text: string) {
   const t = text.replace(/\s+/g, " ").trim();
-  return t.length > 60 ? `${t.slice(0, 57)}...` : t;
+  const max = config.agent.threadTitleChars;
+  return t.length > max ? `${t.slice(0, max - 3)}...` : t;
 }
 
 function round(ms: number) {
