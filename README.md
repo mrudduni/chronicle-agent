@@ -2,7 +2,11 @@
 
 A chat agent with web search that remembers what you talked about, and when, so you can come back days later and ask *"has any of that changed?"*
 
+**Demo video:** [watch the walkthrough](https://drive.google.com/file/d/1NT6brtaqoP8uCRKTK7ohNGyAAy51NJ6A/view?usp=sharing)
+
 The design and its trade-offs are in [DESIGN.md](DESIGN.md).
+
+![How one turn works](web/public/architecture.svg)
 
 ## Run it
 
@@ -55,10 +59,25 @@ The demo conversations are data too: [`src/demo/demo-data.json`](src/demo/demo-d
 ## Tests and evals
 
 ```bash
-npm test            # 55 unit tests: date rules, memory, recall, provider adapters, demo data. No keys or network needed.
+npm test            # 58 unit tests: date rules, memory, recall, provider adapters, demo data. No keys or network needed.
 npm run typecheck
 npm run eval        # end-to-end scenarios with a real model + grader (needs keys, costs a few cents)
+npm run bench       # latency of the pre-model stage, plus live re-check runs (npm run bench -- 0 for no API calls)
 ```
+
+### Measured
+
+`npm run bench` on the demo data (Gemini 3 Flash + Tavily, on a laptop):
+
+| | Result |
+|---|---|
+| Dates + memory recall, before the model | median **22 ms**, p95 34 ms (80 runs) |
+| Model calls in that stage | **0** |
+| Right past conversation recalled | **60/60** |
+| Live "has pricing changed since last Tuesday?" | **5/5** completed; **6 parallel searches**, **24-28 sources** read, 7-15 cited |
+| Full answer time | median **13.8 s** (10.9-17.9 s); most of it is the model and search APIs |
+
+The pre-model stage stays well under 100 ms; in live runs it can reach a few hundred ms while the previous answer's memory jobs are still running.
 
 Test names carry edge-case IDs (`T2`, `R3`, `M5`, ...) that match the comments in the code.
 

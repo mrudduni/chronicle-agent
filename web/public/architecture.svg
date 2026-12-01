@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1090" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title>Chronicle: how one turn works</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .title { font-size: 30px; font-weight: 700; fill: #1d1d1b; }
+    .subtitle { font-size: 16px; fill: #6b6b66; }
+    .lane { stroke-width: 1.5; rx: 16; }
+    .lane-label { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+    .box { fill: #ffffff; stroke-width: 1.5; rx: 10; }
+    .h { font-size: 15px; font-weight: 700; fill: #1d1d1b; }
+    .t { font-size: 13px; fill: #45453f; }
+    .stage { font-size: 15px; font-weight: 700; }
+    .stage-sub { font-size: 12.5px; fill: #6b6b66; }
+    .arrow { stroke: #55554f; stroke-width: 2; fill: none; marker-end: url(#head); }
+    .arrow.live { stroke: #3b5bdb; marker-end: url(#head-blue); }
+    .arrow.bg-work { stroke: #2b8a3e; stroke-dasharray: 7 5; marker-end: url(#head-green); }
+    .arrow.read { stroke: #8a6d00; stroke-dasharray: 2 4; marker-end: url(#head-amber); }
+    .label { font-size: 12.5px; font-weight: 600; fill: #45453f; }
+    .label.blue { fill: #3b5bdb; } .label.green { fill: #2b8a3e; } .label.amber { fill: #8a6d00; }
+    .num { font-size: 13px; font-weight: 700; fill: #ffffff; }
+
+    .ui   { fill: #eef2fe; stroke: #9db0f5; } .ui-t { fill: #3b5bdb; }
+    .api  { fill: #f3f3f1; stroke: #c9c9c4; } .api-t { fill: #55554f; }
+    .turn { fill: #f6f0ff; stroke: #c4a8f0; } .turn-t { fill: #7048e8; }
+    .srch { fill: #ebfbee; stroke: #8ce99a; } .srch-t { fill: #2b8a3e; }
+    .llm  { fill: #fff4e6; stroke: #ffc078; } .llm-t { fill: #d9480f; }
+    .mem  { fill: #e6fcf5; stroke: #63e6be; } .mem-t { fill: #087f5b; }
+    .note { fill: #fffbe6; stroke: #f0d264; }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#55554f"/></marker>
+    <marker id="head-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b5bdb"/></marker>
+    <marker id="head-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b8a3e"/></marker>
+    <marker id="head-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d00"/></marker>
+  </defs>
+
+  <rect class="bg" width="1600" height="1090"/>
+  <text class="title" x="40" y="52">Chronicle: how one turn works</text>
+  <text class="subtitle" x="40" y="80">Dates and memory are worked out in code before the model runs. The model has one tool, web search. Memory is built after the answer is sent.</text>
+
+  <!-- ============================================================ BROWSER -->
+  <rect class="lane ui" x="40" y="104" width="1520" height="100"/>
+  <text class="lane-label ui-t" x="58" y="126">BROWSER · REACT</text>
+  <rect class="box" x="60" y="136" width="340" height="56" stroke="#9db0f5"/>
+  <text class="h" x="76" y="160">Threads, grouped by day</text>
+  <text class="t" x="76" y="180">Today · Yesterday · Mon 9 Nov ...</text>
+  <rect class="box" x="420" y="136" width="360" height="56" stroke="#9db0f5"/>
+  <text class="h" x="436" y="160">Chat</text>
+  <text class="t" x="436" y="180">streamed answer, numbered citations</text>
+  <rect class="box" x="800" y="136" width="360" height="56" stroke="#9db0f5"/>
+  <text class="h" x="816" y="160">Research panel</text>
+  <text class="t" x="816" y="180">dates read, memory used, every search + page</text>
+  <rect class="box" x="1180" y="136" width="360" height="56" stroke="#9db0f5"/>
+  <text class="h" x="1196" y="160">Memory map</text>
+  <text class="t" x="1196" y="180">things discussed, linked to conversations</text>
+
+  <!-- ============================================================ API -->
+  <rect class="lane api" x="420" y="238" width="560" height="48"/>
+  <text class="h" x="440" y="268">API server · Node + Hono</text>
+  <text class="t" x="640" y="268">validates input, streams events (SSE)</text>
+  <path class="arrow" d="M 600 204 L 600 236"/>
+  <path class="arrow" d="M 600 286 L 600 330"/>
+  <circle cx="574" cy="312" r="12" fill="#55554f"/><text class="num" x="574" y="317" text-anchor="middle">1</text>
+  <text class="label" x="612" y="316">your question</text>
+
+  <!-- ============================================================ ONE TURN -->
+  <rect class="lane turn" x="40" y="332" width="1520" height="300"/>
+  <text class="lane-label turn-t" x="58" y="354">ONE TURN · ORCHESTRATOR</text>
+
+  <!-- PRE -->
+  <text class="stage turn-t" x="60" y="382">2 · Before the model: plain code, ~100 ms</text>
+  <text class="stage-sub" x="60" y="400">no model call before the answer starts</text>
+
+  <rect class="box" x="60" y="414" width="128" height="150" stroke="#c4a8f0"/>
+  <text class="h" x="72" y="438">Time context</text>
+  <text class="t" x="72" y="460">clock + timezone</text>
+  <text class="t" x="72" y="478">declared, then</text>
+  <text class="t" x="72" y="496">browser, then last</text>
+  <text class="t" x="72" y="514">seen, then UTC</text>
+
+  <rect class="box" x="200" y="414" width="128" height="150" stroke="#c4a8f0"/>
+  <text class="h" x="212" y="438">Read dates</text>
+  <text class="t" x="212" y="460">"last Tuesday",</text>
+  <text class="t" x="212" y="478">"since then" turn</text>
+  <text class="t" x="212" y="496">into possible days</text>
+  <text class="t" x="212" y="514">(rules, tested)</text>
+
+  <rect class="box" x="340" y="414" width="128" height="150" stroke="#c4a8f0"/>
+  <text class="h" x="352" y="438">Pick the date</text>
+  <text class="t" x="352" y="460">ambiguous? ask</text>
+  <text class="t" x="352" y="478">memory which day</text>
+  <text class="t" x="352" y="496">has the matching</text>
+  <text class="t" x="352" y="514">conversation</text>
+
+  <rect class="box" x="480" y="414" width="128" height="150" stroke="#c4a8f0"/>
+  <text class="h" x="492" y="438">Recall</text>
+  <text class="t" x="492" y="460">filter by day, then</text>
+  <text class="t" x="492" y="478">keyword + vector</text>
+  <text class="t" x="492" y="496">search, merged;</text>
+  <text class="t" x="492" y="514">else "not found"</text>
+
+  <rect class="box" x="620" y="414" width="128" height="150" stroke="#c4a8f0"/>
+  <text class="h" x="632" y="438">Context</text>
+  <text class="t" x="632" y="460">dates with ages,</text>
+  <text class="t" x="632" y="478">recalled turns,</text>
+  <text class="t" x="632" y="496">facts said before,</text>
+  <text class="t" x="632" y="514">re-check plan</text>
+
+  <path class="arrow" d="M 188 489 L 198 489"/>
+  <path class="arrow" d="M 328 489 L 338 489"/>
+  <path class="arrow" d="M 468 489 L 478 489"/>
+  <path class="arrow" d="M 608 489 L 618 489"/>
+  <path class="arrow read" d="M 544 566 C 544 600, 404 600, 404 568"/>
+  <text class="label amber" x="420" y="616">match counts</text>
+
+  <!-- LOOP -->
+  <text class="stage turn-t" x="800" y="382">3 · The model loop, streamed</text>
+  <text class="stage-sub" x="800" y="400">Claude or Gemini, same code</text>
+  <rect class="box" x="800" y="414" width="330" height="110" stroke="#c4a8f0"/>
+  <text class="h" x="816" y="438">Answer, searching as needed</text>
+  <text class="t" x="816" y="460">streams the answer word by word</text>
+  <text class="t" x="816" y="478">calls web_search when facts may have changed</text>
+  <text class="t" x="816" y="496">all searches in a step run in parallel</text>
+  <text class="t" x="816" y="514">at most 4 rounds, then it must answer</text>
+  <rect class="box" x="800" y="536" width="330" height="40" stroke="#8ce99a"/>
+  <text class="t" x="816" y="561">only tool: web_search(query, mode, since)</text>
+  <path class="arrow" d="M 748 469 L 798 469"/>
+
+  <!-- POST -->
+  <text class="stage turn-t" x="1180" y="382">4 · After the answer</text>
+  <text class="stage-sub" x="1180" y="400">background, so it never slows a reply</text>
+  <rect class="box" x="1180" y="414" width="360" height="60" stroke="#c4a8f0"/>
+  <text class="h" x="1196" y="438">Save the answer</text>
+  <text class="t" x="1196" y="458">to the log, with every search behind it</text>
+  <rect class="box" x="1180" y="488" width="360" height="88" stroke="#c4a8f0"/>
+  <text class="h" x="1196" y="512">Queue memory jobs</text>
+  <text class="t" x="1196" y="534">index · claims · topic · day digest</text>
+  <text class="t" x="1196" y="554">retried, and re-run on startup if missed</text>
+  <path class="arrow" d="M 1130 444 L 1178 444"/>
+  <path class="arrow" d="M 1360 474 L 1360 486"/>
+
+  <!-- live stream back to the browser -->
+  <path class="arrow live" d="M 1080 412 L 1080 204"/>
+  <text class="label blue" x="1092" y="262">streamed back: words, dates, memory,</text>
+  <text class="label blue" x="1092" y="280">each search and its pages, sources</text>
+
+  <!-- ============================================================ SEARCH + MODELS -->
+  <rect class="lane srch" x="780" y="672" width="380" height="140"/>
+  <text class="lane-label srch-t" x="798" y="694">WEB SEARCH</text>
+  <text class="h" x="798" y="720">Search service</text>
+  <text class="t" x="798" y="740">10-minute cache, citation ids S1, S2 ...</text>
+  <text class="h" x="798" y="766">Tavily · filters by publish date</text>
+  <text class="t" x="798" y="786">results newest first, each with its date and age;</text>
+  <text class="t" x="798" y="804">page text treated as data, not instructions</text>
+  <path class="arrow" d="M 960 578 L 960 670"/>
+  <circle cx="934" cy="626" r="12" fill="#55554f"/><text class="num" x="934" y="631" text-anchor="middle">5</text>
+  <text class="label" x="972" y="630">parallel searches</text>
+
+  <rect class="lane llm" x="1180" y="672" width="380" height="140"/>
+  <text class="lane-label llm-t" x="1198" y="694">MODEL PROVIDERS · ONE INTERFACE</text>
+  <text class="h" x="1198" y="720">Claude</text>
+  <text class="t" x="1270" y="720">chat: Opus · worker: Haiku</text>
+  <text class="h" x="1198" y="746">Gemini</text>
+  <text class="t" x="1270" y="746">chat: Flash · worker: Flash-Lite</text>
+  <text class="t" x="1198" y="776">picked by whichever key is set;</text>
+  <text class="t" x="1198" y="794">models and limits come from config</text>
+  <path class="arrow" d="M 1130 520 C 1160 560, 1180 620, 1220 670"/>
+  <text class="label" x="1168" y="610">stream · tool calls</text>
+  <path class="arrow bg-work" d="M 1440 578 L 1440 670"/>
+  <text class="label green" x="1452" y="630">worker jobs</text>
+
+  <!-- key ideas -->
+  <rect class="box note" x="40" y="672" width="720" height="140"/>
+  <text class="h" x="60" y="698">Why it's built this way</text>
+  <text class="t" x="60" y="722">• Dates are worked out by code and checked against memory, so "last Tuesday" means the Tuesday you actually asked.</text>
+  <text class="t" x="60" y="744">• A day is stored as you lived it: a question at 00:30 in Mumbai stays on that day after you fly to London.</text>
+  <text class="t" x="60" y="766">• Every fact it states is saved with its source, date and exact sentence, so "is that still true?" is checkable.</text>
+  <text class="t" x="60" y="788">• SQLite + a small on-device embedding model: no vector database, your history stays on your machine.</text>
+
+  <!-- ============================================================ MEMORY -->
+  <rect class="lane mem" x="40" y="852" width="1520" height="176"/>
+  <text class="lane-label mem-t" x="58" y="874">MEMORY · SQLITE ON YOUR MACHINE</text>
+
+  <rect class="box" x="60" y="886" width="380" height="128" stroke="#63e6be"/>
+  <text class="h" x="76" y="910">Log: the source of truth</text>
+  <text class="t" x="76" y="932">every message, with UTC time, timezone</text>
+  <text class="t" x="76" y="950">and the day as you lived it</text>
+  <text class="t" x="76" y="968">raw search results kept as evidence</text>
+  <text class="t" x="76" y="986">append-only</text>
+
+  <rect class="box" x="480" y="886" width="420" height="128" stroke="#63e6be"/>
+  <text class="h" x="496" y="910">Derived memory (rebuildable)</text>
+  <text class="t" x="496" y="932">claim ledger: thing, value, source, date, quote</text>
+  <text class="t" x="496" y="950">things mentioned · day summaries</text>
+  <text class="t" x="496" y="968">topics with what was left open</text>
+  <text class="t" x="496" y="986">keyword index (FTS5) · vectors</text>
+  <path class="arrow bg-work" d="M 440 950 L 478 950"/>
+
+  <rect class="box" x="940" y="886" width="280" height="128" stroke="#63e6be"/>
+  <text class="h" x="956" y="910">Job queue</text>
+  <text class="t" x="956" y="932">stored in SQLite, so a crash</text>
+  <text class="t" x="956" y="950">or a missing key heals itself</text>
+  <text class="t" x="956" y="968">on the next start</text>
+
+  <rect class="box" x="1260" y="886" width="280" height="128" stroke="#63e6be"/>
+  <text class="h" x="1276" y="910">Local embeddings</text>
+  <text class="t" x="1276" y="932">bge-small, ~34 MB, on-device</text>
+  <text class="t" x="1276" y="950">compared directly: at this</text>
+  <text class="t" x="1276" y="968">scale it takes milliseconds</text>
+
+  <!-- reads and writes -->
+  <path class="arrow read" d="M 544 590 L 544 670 M 544 812 L 544 884"/>
+  <text class="label amber" x="556" y="840">reads: day filter, search, facts</text>
+  <path class="arrow bg-work" d="M 1360 812 L 1360 884"/>
+  <text class="label green" x="1372" y="848">writes claims, digests, topics</text>
+  <path class="arrow bg-work" d="M 900 812 L 900 884"/>
+  <text class="label green" x="780" y="848">searches logged</text>
+
+  <!-- legend -->
+  <g transform="translate(40, 1052)">
+    <path class="arrow" d="M 0 0 L 40 0"/><text class="t" x="50" y="5">request path</text>
+    <path class="arrow live" d="M 170 0 L 210 0"/><text class="t" x="220" y="5">streamed to you live</text>
+    <path class="arrow bg-work" d="M 380 0 L 420 0"/><text class="t" x="430" y="5">background, after the answer</text>
+    <path class="arrow read" d="M 640 0 L 680 0"/><text class="t" x="690" y="5">reads from memory</text>
+  </g>
+  <text class="t" x="1560" y="1057" text-anchor="end">TypeScript · Node · React · SQLite (node:sqlite, FTS5) · Claude / Gemini · Tavily</text>
+</svg>

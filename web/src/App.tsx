@@ -305,6 +305,9 @@ export function App() {
           <button className={`nav-item ${view === "map" ? "active" : ""}`} onClick={openMap} disabled={busy} title="What I remember, on a timeline">
             Memory map
           </button>
+          <a className="nav-item" href="/architecture.svg" target="_blank" rel="noreferrer" title="Architecture diagram">
+            How it works
+          </a>
         </div>
         <nav>
           {groupByDay(threads).map(([label, items]) => (
